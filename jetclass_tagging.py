@@ -1,6 +1,6 @@
 import os
 from models import LorentzNet
-
+import torch
 from torch import nn, optim
 from torch.utils.data import Dataset, DataLoader, random_split
 from torch.utils.data.distributed import DistributedSampler
