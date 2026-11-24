@@ -1,0 +1,22 @@
+# Legacy Physics Parsers (CRITICAL: Do not update or unpin these)
+awkward0==0.15.5
+uproot3==3.14.4
+uproot3-methods==0.10.1
+uproot==4.2.3
+EnergyFlow==1.3.2
+Wasserstein==1.0.1
+h5py
+
+# Standard Machine Learning libraries (Unpinned to allow Kaggle/Colab defaults)
+numpy
+scipy
+scikit-learn
+matplotlib
+pandas
+pytz
+torch
+uproot3-methods==0.10.1
+Wasserstein==1.0.1
+wheel==0.37.1
+wurlitzer==3.0.2
+xxhash==3.0.0
