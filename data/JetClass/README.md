@@ -1,1 +1,1 @@
-Default path to save quark-gluon tagging dataset files.
+Default path to save jet tagging dataset files.
