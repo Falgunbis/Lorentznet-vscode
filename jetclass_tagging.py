@@ -108,7 +108,6 @@ class JetClassDataset(Dataset):
 
 def collate_fn(batch):
     labels, coords, scalars, masks = zip(*batch)
-    
     labels = torch.stack(labels)
     coords = torch.stack(coords)
     scalars = torch.stack(scalars)
@@ -139,8 +138,7 @@ edge_mask = (
     atom_mask_bool[:, col]
 ).float()
 
-    
-    return labels, coords, scalars, atom_mask, edge_mask, edges
+return labels, coords, scalars, atom_mask, edge_mask, edges
 
 # ---------------------------------------------------------
 # Main Training / Eval Loops
