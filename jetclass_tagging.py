@@ -114,17 +114,31 @@ def collate_fn(batch):
     scalars = torch.stack(scalars)
     atom_mask = torch.stack(masks)
     
-    batch_size, n_nodes, _ = coords.shape
-    
-    # Dynamically build fully connected graph edges for LorentzNet
-    row = torch.arange(n_nodes).repeat(n_nodes)
-    col = torch.arange(n_nodes).repeat_interleave(n_nodes)
-    edges = [row.repeat(batch_size), col.repeat(batch_size)]
-    
-    # Calculate edge mask
-    atom_mask_bool = atom_mask.bool()
-    edge_mask = atom_mask_bool[:, row] & atom_mask_bool[:, col]
-    edge_mask = edge_mask.float()
+  
+batch_size, n_nodes, _ = coords.shape
+
+# Build fully connected edges with separate indices for each jet
+row = torch.arange(n_nodes).repeat(n_nodes)
+col = torch.arange(n_nodes).repeat_interleave(n_nodes)
+
+offsets = (
+    torch.arange(batch_size).repeat_interleave(n_nodes * n_nodes)
+    * n_nodes
+)
+
+edges = [
+    row.repeat(batch_size) + offsets,
+    col.repeat(batch_size) + offsets
+]
+
+# Mask edges connected to padded particles
+atom_mask_bool = atom_mask.bool()
+
+edge_mask = (
+    atom_mask_bool[:, row] &
+    atom_mask_bool[:, col]
+).float()
+
     
     return labels, coords, scalars, atom_mask, edge_mask, edges
 
