@@ -1,4 +1,5 @@
 import os
+import glob
 from models import LorentzNet
 import torch
 from torch import nn, optim
@@ -54,9 +55,15 @@ parser.add_argument('--weight_decay', type=float, default=1e-2, metavar='N',
                     help='weight decay')
 
 
+
 class JetClassDataset(Dataset):
-    def __init__(self, filepath, num_jets=10000):
-        print(f"Loading {num_jets} jets from {filepath}...")
+
+    def __init__(self, filepaths, num_jets=10000):
+        if isinstance(filepaths, str):
+            filepaths = [filepaths]
+
+        self.x_list = []
+        self.y_list = []
 
         my_particle_features = [
             'part_px', 'part_py', 'part_pz', 'part_energy',
@@ -66,38 +73,49 @@ class JetClassDataset(Dataset):
             'part_isElectron', 'part_isMuon'
         ]
 
-        x_particles, _, y = read_file(
-            filepath=filepath,
-            max_num_particles=128,
-            particle_features=my_particle_features,
-            entry_start=0,
-            entry_stop=num_jets
-        )
+        for filepath in filepaths:
+            print(f"Loading {num_jets} jets from {filepath}")
 
-        self.x = torch.tensor(
-            x_particles, dtype=torch.float32
-        ).transpose(1, 2)
+            x_particles, _, y = read_file(
+                filepath=filepath,
+                max_num_particles=128,
+                particle_features=my_particle_features,
+                entry_start=0,
+                entry_stop=num_jets
+            )
 
-        self.y = torch.tensor(
-            y, dtype=torch.float32
-        ).argmax(dim=1)
+            self.x_list.append(
+                torch.tensor(x_particles, dtype=torch.float32)
+                .transpose(1, 2)
+            )
+
+            self.y_list.append(
+                torch.tensor(y, dtype=torch.float32).argmax(dim=1)
+            )
+
+        self.x = torch.cat(self.x_list, dim=0)
+        self.y = torch.cat(self.y_list, dim=0)
+
+        print(f"Total jets loaded: {len(self.y)}")
+        print("Class distribution:", torch.bincount(self.y, minlength=10))
 
     def __len__(self):
         return len(self.y)
 
     def __getitem__(self, idx):
+
         features = self.x[idx]
 
-        # Reorder to (E, px, py, pz)
+        # Four-vector convention: (E, px, py, pz)
         coords = features[:, [3, 0, 1, 2]]
 
-        # Remaining ten scalar features
+        # Ten additional particle features
         scalars = features[:, 4:14]
 
-        # Energy is the first component
         mask = (coords[:, 0] != 0).float()
 
         return self.y[idx], coords, scalars, mask
+
 
         label = self.y[idx]
         coords = features[:, 0:4] 
