@@ -68,15 +68,24 @@ class LGEB(nn.Module):
         norms, dots = psi(norms), psi(dots)
         return norms, dots, x_diff
 
-    def forward(self, h, x, edges, node_attr=None):
-        i, j = edges
-        norms, dots, x_diff = self.minkowski_feats(edges, x)
+   
+def forward(self, h, x, edges, node_attr=None, edge_mask=None):
+    i, j = edges
 
-        m = self.m_model(h[i], h[j], norms, dots) # [B*N, hidden]
-        if not self.last_layer:
-            x = self.x_model(x, edges, x_diff, m)
-        h = self.h_model(h, edges, m, node_attr)
-        return h, x, m
+    norms, dots, x_diff = self.minkowski_feats(edges, x)
+
+    m = self.m_model(h[i], h[j], norms, dots)
+
+    # Exclude messages involving padded particles
+    if edge_mask is not None:
+        m = m * edge_mask
+
+    if not self.last_layer:
+        x = self.x_model(x, edges, x_diff, m)
+
+    h = self.h_model(h, edges, m, node_attr)
+
+    return h, x, m
 
 class LorentzNet(nn.Module):
     r''' Implimentation of LorentzNet.
@@ -103,17 +112,36 @@ class LorentzNet(nn.Module):
                                        nn.Dropout(dropout),
                                        nn.Linear(self.n_hidden, n_class)) # classification
 
-    def forward(self, scalars, x, edges, node_mask, edge_mask, n_nodes):
-        h = self.embedding(scalars)
+    
+def forward(self, scalars, x, edges, node_mask, edge_mask, n_nodes):
 
-        for i in range(self.n_layers):
-            h, x, _ = self.LGEBs[i](h, x, edges, node_attr=scalars)
+    h = self.embedding(scalars)
 
-        h = h * node_mask
-        h = h.view(-1, n_nodes, self.n_hidden)
-        h = torch.mean(h, dim=1)
-        pred = self.graph_dec(h)
-        return pred.squeeze(1)
+    for i in range(self.n_layers):
+        h, x, _ = self.LGEBs[i](
+            h,
+            x,
+            edges,
+            node_attr=scalars,
+            edge_mask=edge_mask
+        )
+
+    # Reshape node features and mask into batches
+    batch_size = scalars.size(0) // n_nodes
+
+    h = h.view(batch_size, n_nodes, self.n_hidden)
+    node_mask = node_mask.view(batch_size, n_nodes, 1)
+
+    # Masked mean pooling: ignore padded particles
+    h = h * node_mask
+
+    valid_nodes = node_mask.sum(dim=1).clamp(min=1.0)
+    h = h.sum(dim=1) / valid_nodes
+
+    pred = self.graph_dec(h)
+
+    return pred
+
 
 
 def unsorted_segment_sum(data, segment_ids, num_segments):
