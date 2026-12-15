@@ -53,34 +53,52 @@ parser.add_argument('--num_workers', type=int, default=4, metavar='N',
 parser.add_argument('--weight_decay', type=float, default=1e-2, metavar='N',
                     help='weight decay')
 
-parser.add_argument('--local_rank', type=int, default=0)
 
-# ---------------------------------------------------------
-# Custom PyTorch Dataset & Dataloader for JetClass
-# ---------------------------------------------------------
 class JetClassDataset(Dataset):
-    def __init__(self, filepath):
-        print(f"⏳ Extracting JetClass Data from {filepath}...")
+    def __init__(self, filepath, num_jets=10000):
+        print(f"Loading {num_jets} jets from {filepath}...")
+
         my_particle_features = [
-            'part_px', 'part_py', 'part_pz', 'part_energy', 
-            'part_d0val', 'part_d0err', 'part_dzval', 'part_dzerr', 
-            'part_charge', 'part_isChargedHadron', 'part_isNeutralHadron', 
-            'part_isPhoton', 'part_isElectron', 'part_isMuon'
+            'part_px', 'part_py', 'part_pz', 'part_energy',
+            'part_d0val', 'part_d0err', 'part_dzval', 'part_dzerr',
+            'part_charge', 'part_isChargedHadron',
+            'part_isNeutralHadron', 'part_isPhoton',
+            'part_isElectron', 'part_isMuon'
         ]
+
         x_particles, _, y = read_file(
             filepath=filepath,
             max_num_particles=128,
-            particle_features=my_particle_features
+            particle_features=my_particle_features,
+            entry_start=0,
+            entry_stop=num_jets
         )
-        # Transpose to (Jets, Particles, Features) and convert labels
-        self.x = torch.tensor(x_particles, dtype=torch.float32).transpose(1, 2)
-        self.y = torch.tensor(y, dtype=torch.float32).argmax(dim=1)
+
+        self.x = torch.tensor(
+            x_particles, dtype=torch.float32
+        ).transpose(1, 2)
+
+        self.y = torch.tensor(
+            y, dtype=torch.float32
+        ).argmax(dim=1)
 
     def __len__(self):
         return len(self.y)
 
     def __getitem__(self, idx):
         features = self.x[idx]
+
+        # Reorder to (E, px, py, pz)
+        coords = features[:, [3, 0, 1, 2]]
+
+        # Remaining ten scalar features
+        scalars = features[:, 4:14]
+
+        # Energy is the first component
+        mask = (coords[:, 0] != 0).float()
+
+        return self.y[idx], coords, scalars, mask
+
         label = self.y[idx]
         coords = features[:, 0:4] 
         scalars = features[:, 4:14] 
